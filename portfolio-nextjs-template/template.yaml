@@ -1,0 +1,87 @@
+apiVersion: scaffolder.backstage.io/v1beta3
+kind: Template
+
+metadata:
+  name: portfolio-nextjs-template
+  title: Portfolio Next.js
+  description: Create and publish a Next.js Portfolio application
+  tags:
+    - nextjs
+    - portfolio
+    - web
+    - docker
+
+spec:
+  owner: user:default/guest
+  type: website
+
+  parameters:
+    # Step 1: Project Information
+    - title: Project Information
+      required:
+        - name
+        - description
+        - owner
+      properties:
+        name:
+          title: Project Name
+          type: string
+          description: Name of your Portfolio project
+          pattern: '^[a-zA-Z0-9-]+$'
+
+        description:
+          title: Description
+          type: string
+          description: Description of your Portfolio application
+
+        owner:
+          title: GitHub Owner
+          type: string
+          description: Your GitHub username
+
+  steps:
+    - id: fetch
+      name: Generate Next.js Project
+      action: fetch:template
+      input:
+        url: ./skeleton
+        templateFileExtension: .njk
+        values:
+          name: ${{ parameters.name }}
+          description: ${{ parameters.description }}
+
+    - id: publish
+      name: Publish to GitHub
+      action: publish:github
+      input:
+        repoUrl: github.com?owner=${{ parameters.owner }}&repo=${{ parameters.name }}
+        description: ${{ parameters.description }}
+        defaultBranch: main
+        repoVisibility: public
+        gitAuthorName: ${{ parameters.owner }}
+        gitAuthorEmail: mbarkihoussem99@gmail.com
+
+    - id: register
+      name: Register in Backstage Catalog
+      action: catalog:register
+      input:
+        repoContentsUrl: ${{ steps.publish.output.repoContentsUrl }}
+        catalogInfoPath: /catalog-info.yaml
+
+  output:
+    links:
+      - title: GitHub Repository
+        url: ${{ steps.publish.output.remoteUrl }}
+
+      - title: Open in Backstage Catalog
+        icon: catalog
+        entityRef: ${{ steps.register.output.entityRef }}
+
+      - title: Docker Build Status
+        url: https://github.com/${{ parameters.owner }}/${{ parameters.name }}/actions
+
+    text:
+      - title: Project Generated
+        content: |
+          Your Next.js project has been generated and published successfully!
+          Project name: ${{ parameters.name }}

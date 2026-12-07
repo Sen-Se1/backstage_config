@@ -1,0 +1,96 @@
+name: Deploy Portfolio Locally
+
+on:
+  workflow_dispatch:
+    inputs:
+      image_tag:
+        description: Docker Hub image version to deploy
+        required: true
+        type: string
+        default: "1.0.0"
+
+permissions:
+  contents: read
+
+jobs:
+  deploy:
+    name: Deploy Portfolio on Linux
+    runs-on: [self-hosted, linux, x64]
+    timeout-minutes: 10
+
+    steps:
+      - name: Checkout portfolio repository
+        uses: actions/checkout@v4
+
+      - name: Verify Docker Engine and Compose
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          docker version
+          docker compose version
+
+      - name: Validate image version
+        shell: bash
+        env:
+          IMAGE_TAG: ${{ inputs.image_tag }}
+        run: |
+          set -euo pipefail
+
+          if [[ ! "$IMAGE_TAG" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "Invalid image tag. Use semantic versioning, for example 1.0.0."
+            exit 1
+          fi
+
+          echo "Image version: $IMAGE_TAG"
+
+      - name: Pull published Docker Hub image
+        shell: bash
+        env:
+          PORTFOLIO_IMAGE: sen5e1/portfolio-houssem:${{ inputs.image_tag }}
+        run: |
+          set -euo pipefail
+
+          docker compose pull
+
+      - name: Deploy portfolio with Docker Compose
+        shell: bash
+        env:
+          PORTFOLIO_IMAGE: sen5e1/portfolio-houssem:${{ inputs.image_tag }}
+        run: |
+          set -euo pipefail
+
+          docker compose up -d --no-build
+
+          docker compose ps
+
+      - name: Verify container and HTTP response
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          echo "Waiting for the portfolio application..."
+
+          deadline=$((SECONDS + 180))
+          healthy=false
+
+          while (( SECONDS < deadline )); do
+            if curl --silent --fail --output /dev/null \
+              --max-time 10 http://localhost:3000; then
+
+              healthy=true
+              break
+            fi
+
+            echo "Application is not ready yet. Retrying..."
+            sleep 5
+          done
+
+          if [[ "$healthy" != "true" ]]; then
+            docker compose logs --tail 100
+            echo "Portfolio deployment failed its HTTP health check."
+            exit 1
+          fi
+
+          echo "Portfolio deployment successful!"
+          echo "Application URL: http://localhost:3000"

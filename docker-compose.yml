@@ -1,0 +1,34 @@
+services:
+  postgres:
+    image: postgres:17
+    container_name: backstage-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: backstage
+      POSTGRES_PASSWORD: backstage123
+      POSTGRES_DB: backstage
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+
+  backstage:
+    image: ghcr.io/backstage/backstage:1.55.2
+    container_name: backstage
+    restart: unless-stopped
+    depends_on:
+      - postgres
+    ports:
+      - "7007:7007"
+    env_file:
+      - .env
+    volumes:
+      - ./app-config.production.yaml:/app/app-config.production.yaml
+      - ./portfolio-nextjs-template:/app/portfolio-nextjs-template
+      - ./portfolio-docker-publish-template:/app/portfolio-docker-publish-template
+      - ./portfolio-deploy-template:/app/portfolio-deploy-template
+      - ./portfolio-release-template:/app/portfolio-release-template
+      - /var/run/docker.sock:/var/run/docker.sock
+
+volumes:
+  postgres_data:
